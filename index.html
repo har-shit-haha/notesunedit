@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&family=DM+Serif+Display&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; overflow: hidden; }
+#app { display: flex; height: 100vh; background: #ddd5c8; overflow: hidden; }
+
+/* Sidebar */
+#sidebar { width: 56px; background: #241e1a; display: flex; flex-direction: column; align-items: center; padding: 10px 0; gap: 3px; z-index: 10; flex-shrink: 0; }
+.tb { width: 40px; height: 40px; border-radius: 8px; border: none; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 17px; color: #b8ada5; transition: background .15s; }
+.tb:hover { background: rgba(255,255,255,.1); }
+.tb.active { background: #c8703a; color: #fff; }
+.tdiv { width: 28px; height: 1px; background: rgba(255,255,255,.1); margin: 3px 0; }
+.tb-label { font-size: 9px; color: #7a6f68; letter-spacing: .04em; text-align: center; }
+
+/* Left Panel */
+#left-panel { width: 150px; background: #2e2520; display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0; }
+#book-name-area { padding: 10px 8px 8px; border-bottom: 1px solid rgba(255,255,255,.08); }
+#book-name-area label { display: block; color: #9a8f87; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 5px; }
+#book-title-input { width: 100%; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); border-radius: 6px; padding: 5px 7px; color: #e8ddd5; font-size: 12px; font-family: 'DM Sans', sans-serif; outline: none; }
+#book-title-input:focus { border-color: #c8703a; }
+
+#pages-panel { flex: 1; overflow-y: auto; padding: 8px; }
+#pages-panel h3 { color: #9a8f87; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 2px 2px 6px; }
+#pages-list { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+
+.page-thumb { background: #fffdf8; border-radius: 5px; padding: 5px; cursor: pointer; min-height: 62px; position: relative; border: 2px solid transparent; overflow: hidden; }
+.page-thumb.active { border-color: #c8703a; }
+.page-thumb:hover { opacity: .9; }
+.pt-name { font-size: 9px; color: #888; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-tmpl { font-size: 8px; color: #bbb; }
+.pt-num { position: absolute; bottom: 3px; right: 5px; font-size: 8px; color: #bbb; }
+.pt-del { position: absolute; top: 2px; right: 3px; background: #e24b4a; color: #fff; border: none; border-radius: 3px; width: 15px; height: 15px; font-size: 9px; cursor: pointer; display: none; align-items: center; justify-content: center; line-height: 1; }
+.page-thumb:hover .pt-del { display: flex; }
+
+.add-page-btn { width: 100%; background: rgba(255,255,255,.06); border: 1.5px dashed rgba(255,255,255,.18); border-radius: 5px; padding: 7px; cursor: pointer; text-align: center; color: #9a8f87; font-size: 11px; font-family: 'DM Sans', sans-serif; transition: background .15s; }
+.add-page-btn:hover { background: rgba(255,255,255,.1); }
+
+#save-area { padding: 8px; border-top: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; gap: 5px; }
+.save-btn { padding: 7px; border-radius: 6px; border: none; font-size: 11px; cursor: pointer; font-family: 'DM Sans', sans-serif; font-weight: 500; width: 100%; }
+#btn-save-nb { background: #c8703a; color: #fff; }
+#btn-load-nb { background: rgba(255,255,255,.1); color: #c8bdb5; }
+
+/* Book Area */
+#book-area { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 16px; }
+#book { width: 100%; max-width: 740px; height: calc(100vh - 32px); background: #fffdf8; border-radius: 2px; box-shadow: 2px 0 0 #e0d8d0, -2px 0 0 #e0d8d0, 0 8px 32px rgba(0,0,0,.22); position: relative; overflow: hidden; }
+#book::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 24px; background: linear-gradient(to right, #e0d0c0 0%, #f5ede4 55%, transparent 100%); z-index: 5; pointer-events: none; }
+#template-canvas { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+#canvas-layer { position: absolute; inset: 0; z-index: 1; cursor: crosshair; }
+#img-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+#stickies-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+#text-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+#page-badge { position: absolute; top: 8px; right: 14px; font-size: 11px; color: #ccc; z-index: 20; font-family: 'DM Sans', sans-serif; }
+
+/* Bottom toolbar */
+#toolbar-bottom { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(255,253,248,.95); border-top: 1px solid #ede8e0; padding: 5px 10px 5px 36px; display: flex; align-items: center; gap: 5px; z-index: 20; flex-wrap: wrap; }
+.csw { width: 20px; height: 20px; border-radius: 50%; cursor: pointer; border: 2.5px solid transparent; transition: transform .1s; flex-shrink: 0; }
+.csw:hover { transform: scale(1.2); }
+.csw.selected { border-color: #2c2420; transform: scale(1.15); }
+.stroke-btn { padding: 2px 7px; border-radius: 5px; border: 1.5px solid #ddd; background: #fff; cursor: pointer; font-size: 11px; color: #555; }
+.stroke-btn.active { background: #2c2420; color: #fff; border-color: #2c2420; }
+.tbsep { width: 1px; height: 18px; background: #e0d8d0; margin: 0 1px; flex-shrink: 0; }
+.tbl { font-size: 10px; color: #aaa; white-space: nowrap; }
+#size-slider, #opacity-slider { width: 60px; accent-color: #c8703a; }
+
+/* Stickies */
+.sticky { position: absolute; width: 140px; min-height: 108px; padding: 8px; border-radius: 2px; font-family: 'Caveat', cursive; font-size: 15px; cursor: move; box-shadow: 2px 2px 8px rgba(0,0,0,.15); z-index: 10; }
+.sticky.sel { box-shadow: 0 0 0 2px #c8703a, 2px 2px 8px rgba(0,0,0,.15); }
+.sticky textarea { width: 100%; background: transparent; border: none; resize: none; font-family: 'Caveat', cursive; font-size: 15px; outline: none; height: 74px; color: #333; }
+.sticky .sdel { position: absolute; top: 3px; right: 5px; background: none; border: none; cursor: pointer; color: rgba(0,0,0,.3); font-size: 13px; line-height: 1; }
+.sticky .sdel:hover { color: rgba(0,0,0,.6); }
+.sc { width: 16px; height: 16px; border-radius: 2px; cursor: pointer; border: 1.5px solid transparent; flex-shrink: 0; display: inline-block; }
+.sc:hover { border-color: #555; }
+
+/* Images */
+.page-img { position: absolute; cursor: move; pointer-events: all; border: 2px solid transparent; border-radius: 3px; }
+.page-img.sel { border-color: #c8703a; }
+.page-img img { max-width: 200px; max-height: 160px; border-radius: 2px; display: block; }
+.page-img .dimg { position: absolute; top: -8px; right: -8px; background: #c8703a; color: #fff; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 10px; cursor: pointer; display: none; align-items: center; justify-content: center; }
+.page-img.sel .dimg { display: flex; }
+
+/* Modal */
+#modal-backdrop { display: none; position: absolute; inset: 0; background: rgba(0,0,0,.45); z-index: 100; align-items: center; justify-content: center; min-height: 400px; }
+#modal-backdrop.show { display: flex; }
+#modal { background: #fffdf8; border-radius: 10px; padding: 20px; width: 330px; }
+#modal h2 { font-size: 15px; font-weight: 500; color: #2c2420; margin-bottom: 14px; }
+.tmpl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+.tmpl-card { background: #f5f0e8; border: 1.5px solid #e0d8d0; border-radius: 7px; padding: 10px 8px; cursor: pointer; text-align: center; transition: border-color .15s; }
+.tmpl-card:hover { border-color: #c8703a; background: #fdf5ee; }
+.tmpl-card.sel { border-color: #c8703a; background: #fdf5ee; }
+.tmpl-card canvas { display: block; margin: 0 auto 5px; border-radius: 3px; }
+.tmpl-card span { font-size: 11px; color: #776860; }
+.modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.mbtn { padding: 7px 16px; border-radius: 6px; border: none; font-size: 12px; cursor: pointer; font-family: 'DM Sans', sans-serif; font-weight: 500; }
+.mbtn.pri { background: #c8703a; color: #fff; }
+.mbtn.sec { background: #eee; color: #555; }
+
+/* Export cards */
+.exp-card { background:#f5f0e8;border:1.5px solid #e0d8d0;border-radius:9px;padding:12px 10px;cursor:pointer;text-align:center;transition:border-color .15s; }
+.exp-card:hover { border-color:#c8703a;background:#fdf5ee; }
+.exp-card.sel { border-color:#c8703a;background:#fdf5ee; }
+.exp-icon { width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;margin:0 auto 7px; }
+.exp-title { font-size:13px;font-weight:500;color:#2c2420;margin-bottom:3px; }
+.exp-desc { font-size:10px;color:#9a8878;line-height:1.4; }
+
+/* Page name rename input in panel */
+.pt-name-input { font-size: 9px; color: #555; background: rgba(0,0,0,.05); border: 1px solid #c8703a; border-radius: 2px; width: 90%; outline: none; padding: 0 2px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Left toolbar -->
+  <div id="sidebar">
+    <div class="tb-label">TOOLS</div>
+    <button class="tb active" id="btn-pen" onclick="setTool('pen')" title="Pen">✒️</button>
+    <button class="tb" id="btn-pencil" onclick="setTool('pencil')" title="Pencil">✏️</button>
+    <button class="tb" id="btn-highlight" onclick="setTool('highlight')" title="Highlighter">🖊</button>
+    <button class="tb" id="btn-eraser" onclick="setTool('eraser')" title="Eraser">🧹</button>
+    <div class="tdiv"></div>
+    <button class="tb" id="btn-text" onclick="setTool('text')" title="Text" style="font-size:14px;font-weight:600">T</button>
+    <button class="tb" id="btn-sticky" onclick="addSticky()" title="Sticky note">📌</button>
+    <button class="tb" id="btn-strike" onclick="setTool('strike')" title="Strikethrough"><span style="text-decoration:line-through;font-size:13px">S</span></button>
+    <div class="tdiv"></div>
+    <button class="tb" id="btn-image" onclick="document.getElementById('upload-img').click()" title="Add image">🖼</button>
+    <button class="tb" id="btn-select" onclick="setTool('select')" title="Select / move">↖</button>
+    <div class="tdiv"></div>
+    <button class="tb" onclick="undoAction()" title="Undo" style="font-size:14px">↩</button>
+    <button class="tb" onclick="clearPage()" title="Clear page" style="font-size:14px">🗑</button>
+  </div>
+
+  <!-- Left panel: book name + pages -->
+  <div id="left-panel">
+    <div id="book-name-area">
+      <label>Book name</label>
+      <input id="book-title-input" type="text" value="My Notebook" placeholder="Book name..." oninput="bookName=this.value">
+    </div>
+    <div id="pages-panel">
+      <h3>Pages</h3>
+      <div id="pages-list"></div>
+      <button class="add-page-btn" onclick="showTemplateModal()">+ Add page</button>
+    </div>
+    <div id="save-area">
+      <button class="save-btn" id="btn-save-nb" onclick="showExportModal()">💾 Export / Save</button>
+      <button class="save-btn" id="btn-load-nb" onclick="document.getElementById('load-file').click()">📂 Load notebook</button>
+    </div>
+  </div>
+
+  <!-- Book canvas area -->
+  <div id="book-area">
+    <div id="book">
+      <canvas id="template-canvas"></canvas>
+      <canvas id="canvas-layer"></canvas>
+      <div id="img-layer"></div>
+      <div id="stickies-layer"></div>
+      <div id="text-layer"></div>
+      <div id="page-badge">1</div>
+
+      <!-- Bottom color + tool options -->
+      <div id="toolbar-bottom">
+        <span class="tbl">Color:</span>
+        <div class="csw selected" style="background:#1a1a1a" data-color="#1a1a1a" onclick="setColor(this)"></div>
+        <div class="csw" style="background:#c8703a" data-color="#c8703a" onclick="setColor(this)"></div>
+        <div class="csw" style="background:#3a7bc8" data-color="#3a7bc8" onclick="setColor(this)"></div>
+        <div class="csw" style="background:#2eaa6e" data-color="#2eaa6e" onclick="setColor(this)"></div>
+        <div class="csw" style="background:#9b5de5" data-color="#9b5de5" onclick="setColor(this)"></div>
+        <div class="csw" style="background:#e5405e" data-color="#e5405e" onclick="setColor(this)"></div>
+        <div class="csw" style="background:#f4a261" data-color="#f4a261" onclick="setColor(this)"></div>
+        <div class="csw" style="background:#00b4d8" data-color="#00b4d8" onclick="setColor(this)"></div>
+        <div class="tbsep"></div>
+        <span class="tbl">Size:</span>
+        <input type="range" id="size-slider" min="1" max="30" value="2" step="1" oninput="brushSize=+this.value">
+        <div class="tbsep"></div>
+        <span class="tbl">Opacity:</span>
+        <input type="range" id="opacity-slider" min="10" max="100" value="100" step="1" oninput="brushOpacity=this.value/100">
+        <div class="tbsep"></div>
+        <button class="stroke-btn active" id="ls-solid" onclick="setLS('solid',this)">—</button>
+        <button class="stroke-btn" id="ls-dashed" onclick="setLS('dashed',this)">- -</button>
+        <button class="stroke-btn" id="ls-dotted" onclick="setLS('dotted',this)">···</button>
+      </div>
+
+      <!-- Export / Save modal -->
+      <div id="export-backdrop" style="display:none;position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:center;justify-content:center;min-height:400px;">
+        <div style="background:#fffdf8;border-radius:12px;padding:24px;width:360px;max-width:95%;">
+          <h2 style="font-size:16px;font-weight:500;color:#2c2420;margin-bottom:6px;">Export notebook</h2>
+          <p style="font-size:12px;color:#a09080;margin-bottom:18px;">Choose a format to save <span id="export-bookname" style="font-weight:500;color:#5a4038"></span></p>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;">
+            <!-- NBK -->
+            <div class="exp-card sel" id="ec-nbk" onclick="selectExport('nbk')">
+              <div class="exp-icon" style="background:#e8f0fe;color:#2a6dd9">📓</div>
+              <div class="exp-title">.NBK</div>
+              <div class="exp-desc">Notebook file — reload & edit later</div>
+            </div>
+            <!-- PDF -->
+            <div class="exp-card" id="ec-pdf" onclick="selectExport('pdf')">
+              <div class="exp-icon" style="background:#fdecea;color:#c0392b">📄</div>
+              <div class="exp-title">PDF</div>
+              <div class="exp-desc">Each page as a full image</div>
+            </div>
+            <!-- DOCX -->
+            <div class="exp-card" id="ec-docx" onclick="selectExport('docx')">
+              <div class="exp-icon" style="background:#e8f5e9;color:#1a7d3c">📝</div>
+              <div class="exp-title">Word (.docx)</div>
+              <div class="exp-desc">Page images embedded in Word</div>
+            </div>
+            <!-- PNG -->
+            <div class="exp-card" id="ec-png" onclick="selectExport('png')">
+              <div class="exp-icon" style="background:#fff8e1;color:#b07800">🖼</div>
+              <div class="exp-title">PNG images</div>
+              <div class="exp-desc">Download each page as PNG</div>
+            </div>
+          </div>
+
+          <div id="export-status" style="font-size:11px;color:#c8703a;min-height:16px;margin-bottom:12px;text-align:center;"></div>
+
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button class="mbtn sec" onclick="closeExportModal()">Cancel</button>
+            <button class="mbtn pri" id="btn-do-export" onclick="doExport()">Export</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Template picker modal -->
+      <div id="modal-backdrop">
+        <div id="modal">
+          <h2>Choose page template</h2>
+          <div class="tmpl-grid" id="tmpl-grid"></div>
+          <div class="modal-btns">
+            <button class="mbtn sec" onclick="closeModal()">Cancel</button>
+            <button class="mbtn pri" onclick="confirmAddPage()">Add page</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<input type="file" id="upload-img" accept="image/*" style="display:none" onchange="handleImageUpload(event)">
+<input type="file" id="load-file" accept=".nbk,.json" style="display:none" onchange="loadNotebook(event)">
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+var tool = 'pen';
+var color = '#1a1a1a';
+var brushSize = 2;
+var brushOpacity = 1;
+var lineStyle = 'solid';
+var drawing = false;
+var currentStroke = null;
+var currentPage = 0;
+var bookName = 'My Notebook';
+var textInputActive = false;
+var undoStack = [];
+var pendingTemplate = 'lined';
+var stickyCounter = 0;
+var stickyColors = ['#fff9c4','#b3e5fc','#c8e6c9','#f8bbd0','#ffe0b2','#e1bee7'];
+
+var pages = [
+  { strokes: [], stickies: [], images: [], template: 'lined', name: 'Page 1' }
+];
+
+// ─── Canvas refs ─────────────────────────────────────────────────────────────
+var bookEl       = document.getElementById('book');
+var canvas       = document.getElementById('canvas-layer');
+var tCanvas      = document.getElementById('template-canvas');
+var ctx          = canvas.getContext('2d');
+var tCtx         = tCanvas.getContext('2d');
+var stickiesLayer= document.getElementById('stickies-layer');
+var imgLayer     = document.getElementById('img-layer');
+var textLayer    = document.getElementById('text-layer');
+var pagesList    = document.getElementById('pages-list');
+var pageBadge    = document.getElementById('page-badge');
+
+// ─── Templates ───────────────────────────────────────────────────────────────
+var TEMPLATES = {
+  blank:  { label: 'Blank',   draw: function(c,w,h){} },
+  lined:  { label: 'Lined',   draw: drawLined },
+  grid:   { label: 'Grid',    draw: drawGrid },
+  dotted: { label: 'Dotted',  draw: drawDotted },
+  todo:   { label: 'To-do',   draw: drawTodo },
+  planner:{ label: 'Planner', draw: drawPlanner }
+};
+
+function drawLined(c,w,h) {
+  c.strokeStyle = '#e8e0d8'; c.lineWidth = 0.8;
+  for (var y = 44; y < h - 50; y += 28) {
+    c.beginPath(); c.moveTo(36, y); c.lineTo(w - 16, y); c.stroke();
+  }
+  c.strokeStyle = '#f0c0b8'; c.lineWidth = 1.2;
+  c.beginPath(); c.moveTo(54, 0); c.lineTo(54, h); c.stroke();
+}
+function drawGrid(c,w,h) {
+  c.strokeStyle = '#e8e0d8'; c.lineWidth = 0.7;
+  for (var x = 36; x < w; x += 28) { c.beginPath(); c.moveTo(x,0); c.lineTo(x,h); c.stroke(); }
+  for (var y = 0; y < h; y += 28)  { c.beginPath(); c.moveTo(0,y); c.lineTo(w,y); c.stroke(); }
+}
+function drawDotted(c,w,h) {
+  c.fillStyle = '#d8d0c8';
+  for (var x = 36; x < w - 10; x += 24) {
+    for (var y = 36; y < h - 50; y += 24) {
+      c.beginPath(); c.arc(x, y, 1.2, 0, Math.PI*2); c.fill();
+    }
+  }
+}
+function drawTodo(c,w,h) {
+  c.lineWidth = 0.8;
+  for (var y = 52; y < h - 50; y += 32) {
+    c.strokeStyle = '#e8e0d8';
+    c.beginPath(); c.moveTo(54, y); c.lineTo(w - 16, y); c.stroke();
+    c.strokeStyle = '#c8c0b8'; c.lineWidth = 1;
+    c.strokeRect(36, y - 14, 14, 14);
+    c.lineWidth = 0.8;
+  }
+}
+function drawPlanner(c,w,h) {
+  c.strokeStyle = '#e0d8d0'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(w/2, 28); c.lineTo(w/2, h); c.stroke();
+  c.strokeStyle = '#e8e0d8'; c.lineWidth = 0.7;
+  for (var y = 60; y < h - 50; y += 26) {
+    c.beginPath(); c.moveTo(36, y); c.lineTo(w - 16, y); c.stroke();
+  }
+  c.fillStyle = '#c8b8a8'; c.font = 'bold 11px DM Sans,sans-serif';
+  c.fillText('AM', w*0.25 - 10, 22);
+  c.fillText('PM', w*0.75 - 10, 22);
+}
+
+// Preview template on a small canvas
+function drawTemplatePreview(id, cvs) {
+  var c = cvs.getContext('2d');
+  var w = cvs.width; var h = cvs.height;
+  c.clearRect(0,0,w,h);
+  c.fillStyle = '#f5f0e8'; c.fillRect(0,0,w,h);
+  var fn = TEMPLATES[id] ? TEMPLATES[id].draw : null;
+  if (fn) fn(c, w, h);
+}
+
+// ─── Resize ───────────────────────────────────────────────────────────────────
+function resizeCanvas() {
+  var r = bookEl.getBoundingClientRect();
+  canvas.width  = r.width;  canvas.height  = r.height;
+  tCanvas.width = r.width;  tCanvas.height = r.height;
+  drawTemplateForPage(currentPage);
+  redrawCanvas();
+}
+
+function drawTemplateForPage(idx) {
+  var tmplId = pages[idx] ? pages[idx].template : 'lined';
+  var tmpl = TEMPLATES[tmplId] || TEMPLATES.lined;
+  tCtx.clearRect(0, 0, tCanvas.width, tCanvas.height);
+  tCtx.fillStyle = '#fffdf8';
+  tCtx.fillRect(0,0,tCanvas.width,tCanvas.height);
+  tmpl.draw(tCtx, tCanvas.width, tCanvas.height);
+}
+
+// ─── Drawing ──────────────────────────────────────────────────────────────────
+function redrawCanvas() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  var strokes = pages[currentPage] ? pages[currentPage].strokes : [];
+  strokes.forEach(function(s){ drawStroke(s); });
+}
+
+function drawStroke(s) {
+  if (!s || !s.pts || s.pts.length < 2) return;
+  ctx.save();
+  ctx.globalAlpha = s.opacity || 1;
+  ctx.strokeStyle = s.color || '#000';
+  ctx.lineWidth   = s.size  || 2;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (s.style === 'dashed')      ctx.setLineDash([s.size*3, s.size*2]);
+  else if (s.style === 'dotted') ctx.setLineDash([1, s.size*2]);
+  else                           ctx.setLineDash([]);
+
+  if (s.tool === 'highlight') {
+    ctx.globalAlpha = 0.32;
+    ctx.lineWidth   = s.size * 5;
+    ctx.lineCap     = 'square';
+  }
+  if (s.tool === 'pencil') {
+    ctx.globalAlpha = (s.opacity || 1) * 0.65;
+    ctx.lineWidth   = s.size * 0.8;
+  }
+  if (s.tool === 'eraser') {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.globalAlpha = 1;
+    ctx.lineWidth   = s.size * 4;
+  }
+  if (s.tool === 'strike') {
+    ctx.lineWidth   = 2;
+    ctx.globalAlpha = 0.8;
+  }
+  ctx.beginPath();
+  ctx.moveTo(s.pts[0].x, s.pts[0].y);
+  for (var i = 1; i < s.pts.length; i++) ctx.lineTo(s.pts[i].x, s.pts[i].y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function getPos(e) {
+  var r   = canvas.getBoundingClientRect();
+  var src = e.touches ? e.touches[0] : e;
+  return { x: src.clientX - r.left, y: src.clientY - r.top };
+}
+
+canvas.addEventListener('mousedown', startDraw);
+canvas.addEventListener('touchstart', function(e){ e.preventDefault(); startDraw(e); }, { passive: false });
+canvas.addEventListener('mousemove', moveDraw);
+canvas.addEventListener('touchmove', function(e){ e.preventDefault(); moveDraw(e); }, { passive: false });
+canvas.addEventListener('mouseup', endDraw);
+canvas.addEventListener('touchend', endDraw);
+canvas.addEventListener('mouseleave', endDraw);
+
+function startDraw(e) {
+  if (tool === 'select') return;
+  if (tool === 'text') { addTextAt(getPos(e)); return; }
+  drawing = true;
+  var p = getPos(e);
+  currentStroke = { pts: [p], color: color, size: brushSize, opacity: brushOpacity, style: lineStyle, tool: tool };
+  saveUndo();
+}
+function moveDraw(e) {
+  if (!drawing || !currentStroke) return;
+  currentStroke.pts.push(getPos(e));
+  redrawCanvas();
+  drawStroke(currentStroke);
+}
+function endDraw() {
+  if (!drawing || !currentStroke) return;
+  pages[currentPage].strokes.push(currentStroke);
+  currentStroke = null;
+  drawing = false;
+  redrawCanvas();
+}
+
+// ─── Tools ────────────────────────────────────────────────────────────────────
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll('.tb').forEach(function(b){ b.classList.remove('active'); });
+  var map = { pen:'btn-pen', pencil:'btn-pencil', highlight:'btn-highlight', eraser:'btn-eraser', text:'btn-text', strike:'btn-strike', select:'btn-select' };
+  if (map[t]) document.getElementById(map[t]).classList.add('active');
+  var cursors = { highlight:'crosshair', text:'text', eraser:'cell', select:'default' };
+  canvas.style.cursor = cursors[t] || 'crosshair';
+}
+
+function setColor(el) {
+  color = el.dataset.color;
+  document.querySelectorAll('.csw').forEach(function(s){ s.classList.remove('selected'); });
+  el.classList.add('selected');
+}
+
+function setLS(s, el) {
+  lineStyle = s;
+  document.querySelectorAll('.stroke-btn').forEach(function(b){ b.classList.remove('active'); });
+  el.classList.add('active');
+}
+
+// ─── Text ─────────────────────────────────────────────────────────────────────
+function addTextAt(pos) {
+  if (textInputActive) return;
+  textInputActive = true;
+  var inp = document.createElement('div');
+  inp.contentEditable = true;
+  inp.style.cssText = 'position:absolute;left:' + pos.x + 'px;top:' + (pos.y-12) + 'px;min-width:80px;font-family:Caveat,cursive;font-size:18px;color:' + color + ';outline:none;border-bottom:1.5px dashed #ccc;background:transparent;z-index:50;line-height:1.3;pointer-events:all;';
+  inp.textContent = '';
+  textLayer.appendChild(inp);
+  textLayer.style.pointerEvents = 'all';
+  inp.focus();
+  var committed = false;
+  function commit() {
+    if (committed) return; committed = true;
+    var text = inp.textContent.trim();
+    if (text) {
+      ctx.save();
+      ctx.font = "18px 'Caveat', cursive";
+      ctx.fillStyle = color;
+      ctx.globalAlpha = brushOpacity;
+      ctx.fillText(text, pos.x, pos.y + 6);
+      ctx.restore();
+      pages[currentPage].strokes.push({ type:'text', text:text, x:pos.x, y:pos.y+6, col:color });
+    }
+    inp.remove();
+    textLayer.style.pointerEvents = 'none';
+    textInputActive = false;
+  }
+  inp.addEventListener('blur', commit);
+  inp.addEventListener('keydown', function(e){ if (e.key === 'Escape') { inp.textContent = ''; inp.blur(); } });
+}
+
+// ─── Stickies ─────────────────────────────────────────────────────────────────
+function addSticky() {
+  var col = stickyColors[stickyCounter % stickyColors.length]; stickyCounter++;
+  var x = 60 + Math.random() * 180;
+  var y = 60 + Math.random() * 130;
+  var id = 's' + Date.now();
+  var rotation = (Math.random() - 0.5) * 5;
+  var d = { id:id, col:col, x:x, y:y, text:'', rotation:rotation };
+  pages[currentPage].stickies.push(d);
+  renderSticky(d);
+}
+
+function renderSticky(s) {
+  var el = document.createElement('div');
+  el.className = 'sticky';
+  el.id = s.id;
+  el.style.left      = s.x + 'px';
+  el.style.top       = s.y + 'px';
+  el.style.background = s.col;
+  el.style.transform = 'rotate(' + s.rotation + 'deg)';
+
+  var delBtn = document.createElement('button');
+  delBtn.className = 'sdel';
+  delBtn.textContent = '✕';
+  delBtn.onclick = function(){ delSticky(s.id); };
+
+  var ta = document.createElement('textarea');
+  ta.placeholder = 'Write note...';
+  ta.value = s.text || '';
+  ta.addEventListener('input', function(){
+    var d2 = pages[currentPage].stickies.find(function(x){ return x.id === s.id; });
+    if (d2) d2.text = ta.value;
+  });
+
+  var colorRow = document.createElement('div');
+  colorRow.style.cssText = 'display:flex;gap:3px;margin-top:3px;flex-wrap:wrap';
+  stickyColors.forEach(function(c){
+    var sc = document.createElement('div');
+    sc.className = 'sc';
+    sc.style.background = c;
+    sc.onclick = function(){ chgStickyCol(s.id, c); };
+    colorRow.appendChild(sc);
+  });
+
+  el.appendChild(delBtn);
+  el.appendChild(ta);
+  el.appendChild(colorRow);
+  makeDraggable(el, s);
+  stickiesLayer.style.pointerEvents = 'none'; // children handle their own
+  stickiesLayer.appendChild(el);
+}
+
+function delSticky(id) {
+  var el = document.getElementById(id);
+  if (el) el.remove();
+  pages[currentPage].stickies = pages[currentPage].stickies.filter(function(s){ return s.id !== id; });
+}
+
+function chgStickyCol(id, col) {
+  var el = document.getElementById(id);
+  if (el) el.style.background = col;
+  var d = pages[currentPage].stickies.find(function(s){ return s.id === id; });
+  if (d) d.col = col;
+}
+
+function makeDraggable(el, data) {
+  var ox=0, oy=0, mx=0, my=0;
+  el.addEventListener('mousedown', function(e){
+    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'BUTTON' || e.target.classList.contains('sc')) return;
+    e.preventDefault();
+    mx = e.clientX; my = e.clientY;
+    document.onmousemove = function(mv){
+      ox = mx - mv.clientX; oy = my - mv.clientY;
+      mx = mv.clientX;      my = mv.clientY;
+      el.style.top  = (el.offsetTop  - oy) + 'px';
+      el.style.left = (el.offsetLeft - ox) + 'px';
+      data.x = el.offsetLeft; data.y = el.offsetTop;
+    };
+    document.onmouseup = function(){
+      document.onmousemove = null; document.onmouseup = null;
+    };
+  });
+}
+
+// ─── Images ───────────────────────────────────────────────────────────────────
+function handleImageUpload(event) {
+  var file = event.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var id = 'i' + Date.now();
+    var x  = 80 + Math.random() * 80;
+    var y  = 80 + Math.random() * 60;
+    var d  = { id:id, src:e.target.result, x:x, y:y };
+    pages[currentPage].images.push(d);
+    renderImage(d);
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+
+function renderImage(d) {
+  var wrap = document.createElement('div');
+  wrap.className = 'page-img';
+  wrap.id = d.id;
+  wrap.style.left = d.x + 'px';
+  wrap.style.top  = d.y + 'px';
+
+  var img = document.createElement('img');
+  img.src = d.src;
+
+  var delBtn = document.createElement('button');
+  delBtn.className = 'dimg';
+  delBtn.textContent = '✕';
+  delBtn.onclick = function(){
+    wrap.remove();
+    pages[currentPage].images = pages[currentPage].images.filter(function(i){ return i.id !== d.id; });
+  };
+
+  wrap.appendChild(img);
+  wrap.appendChild(delBtn);
+  wrap.onclick = function(){
+    document.querySelectorAll('.page-img').forEach(function(e){ e.classList.remove('sel'); });
+    wrap.classList.add('sel');
+  };
+  imgLayer.style.pointerEvents = 'all';
+  imgLayer.appendChild(wrap);
+  makeDraggable(wrap, d);
+}
+
+// ─── Page management ──────────────────────────────────────────────────────────
+function clearStickies() { stickiesLayer.innerHTML = ''; }
+function clearImages()   { imgLayer.innerHTML = ''; imgLayer.style.pointerEvents = 'none'; }
+
+function switchPage(idx) {
+  currentPage = idx;
+  drawTemplateForPage(idx);
+  redrawCanvas();
+  clearStickies(); clearImages();
+  pages[currentPage].stickies.forEach(renderSticky);
+  pages[currentPage].images.forEach(renderImage);
+  pageBadge.textContent = idx + 1;
+  document.querySelectorAll('.page-thumb').forEach(function(t,i){ t.classList.toggle('active', i === idx); });
+}
+
+function deletePage(idx, e) {
+  e.stopPropagation();
+  if (pages.length === 1) { alert('Cannot delete the only page.'); return; }
+  if (!confirm('Delete "' + (pages[idx].name || ('Page ' + (idx+1))) + '"?')) return;
+  pages.splice(idx, 1);
+  rebuildThumbs();
+  var next = Math.min(currentPage, pages.length - 1);
+  currentPage = -1;
+  switchPage(next);
+}
+
+function rebuildThumbs() {
+  pagesList.innerHTML = '';
+  pages.forEach(function(_, i){ renderPageThumb(i); });
+}
+
+function renderPageThumb(i) {
+  var pg = pages[i];
+  var t = document.createElement('div');
+  t.className = 'page-thumb' + (i === currentPage ? ' active' : '');
+  t.id = 'th' + i;
+  t.onclick = function(){ switchPage(i); };
+
+  var delBtn = document.createElement('button');
+  delBtn.className = 'pt-del'; delBtn.textContent = '✕';
+  delBtn.onclick = function(ev){ deletePage(i, ev); };
+
+  var nameEl = document.createElement('div');
+  nameEl.className = 'pt-name'; nameEl.textContent = pg.name || ('Page ' + (i+1));
+  nameEl.ondblclick = function(e){ e.stopPropagation(); startRename(i, nameEl); };
+
+  var tmplEl = document.createElement('div');
+  tmplEl.className = 'pt-tmpl'; tmplEl.textContent = pg.template || 'lined';
+
+  var numEl = document.createElement('div');
+  numEl.className = 'pt-num'; numEl.textContent = i + 1;
+
+  t.appendChild(delBtn); t.appendChild(nameEl); t.appendChild(tmplEl); t.appendChild(numEl);
+  pagesList.appendChild(t);
+}
+
+function startRename(i, el) {
+  var inp = document.createElement('input');
+  inp.type = 'text'; inp.className = 'pt-name-input';
+  inp.value = pages[i].name || ('Page ' + (i+1));
+  el.replaceWith(inp);
+  inp.focus(); inp.select();
+  function done() {
+    var v = inp.value.trim() || ('Page ' + (i+1));
+    pages[i].name = v;
+    var newEl = document.createElement('div');
+    newEl.className = 'pt-name'; newEl.textContent = v;
+    newEl.ondblclick = function(e){ e.stopPropagation(); startRename(i, newEl); };
+    inp.replaceWith(newEl);
+  }
+  inp.onblur = done;
+  inp.onkeydown = function(e){ if (e.key === 'Enter' || e.key === 'Escape') inp.blur(); };
+}
+
+// ─── Template modal ───────────────────────────────────────────────────────────
+function showTemplateModal() {
+  pendingTemplate = 'lined';
+  buildTemplateGrid();
+  document.getElementById('modal-backdrop').classList.add('show');
+}
+function closeModal() {
+  document.getElementById('modal-backdrop').classList.remove('show');
+}
+function confirmAddPage() {
+  closeModal();
+  var n = pages.length + 1;
+  pages.push({ strokes:[], stickies:[], images:[], template: pendingTemplate, name: 'Page ' + n });
+  renderPageThumb(pages.length - 1);
+  switchPage(pages.length - 1);
+}
+
+function buildTemplateGrid() {
+  var g = document.getElementById('tmpl-grid');
+  g.innerHTML = '';
+  Object.keys(TEMPLATES).forEach(function(id){
+    var tmpl = TEMPLATES[id];
+    var card = document.createElement('div');
+    card.className = 'tmpl-card' + (id === pendingTemplate ? ' sel' : '');
+
+    var cvs = document.createElement('canvas');
+    cvs.width = 54; cvs.height = 40;
+    drawTemplatePreview(id, cvs);
+
+    var lbl = document.createElement('span');
+    lbl.textContent = tmpl.label;
+
+    card.appendChild(cvs); card.appendChild(lbl);
+    card.onclick = function(){
+      pendingTemplate = id;
+      document.querySelectorAll('.tmpl-card').forEach(function(c){ c.classList.remove('sel'); });
+      card.classList.add('sel');
+    };
+    g.appendChild(card);
+  });
+}
+
+// ─── Undo / Clear ─────────────────────────────────────────────────────────────
+function saveUndo() {
+  undoStack.push(JSON.stringify(pages[currentPage].strokes));
+  if (undoStack.length > 40) undoStack.shift();
+}
+function undoAction() {
+  if (!undoStack.length) return;
+  pages[currentPage].strokes = JSON.parse(undoStack.pop());
+  redrawCanvas();
+}
+function clearPage() {
+  if (!confirm('Clear all drawings on this page?')) return;
+  saveUndo();
+  pages[currentPage].strokes  = [];
+  pages[currentPage].stickies = [];
+  pages[currentPage].images   = [];
+  redrawCanvas(); clearStickies(); clearImages();
+}
+
+// ─── Save / Load ──────────────────────────────────────────────────────────────
+function saveNotebook() {
+  var data = JSON.stringify({ bookName: bookName, pages: pages });
+  var blob = new Blob([data], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (bookName || 'notebook').replace(/\s+/g,'_') + '.nbk';
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(a.href);
+}
+
+// ─── Export modal ─────────────────────────────────────────────────────────────
+var exportFormat = 'nbk';
+
+function showExportModal() {
+  exportFormat = 'nbk';
+  document.querySelectorAll('.exp-card').forEach(function(c){ c.classList.remove('sel'); });
+  document.getElementById('ec-nbk').classList.add('sel');
+  document.getElementById('export-bookname').textContent = '"' + (bookName || 'My Notebook') + '"';
+  document.getElementById('export-status').textContent = '';
+  document.getElementById('btn-do-export').disabled = false;
+  document.getElementById('btn-do-export').textContent = 'Export';
+  document.getElementById('export-backdrop').style.display = 'flex';
+}
+function closeExportModal() {
+  document.getElementById('export-backdrop').style.display = 'none';
+}
+function selectExport(fmt) {
+  exportFormat = fmt;
+  document.querySelectorAll('.exp-card').forEach(function(c){ c.classList.remove('sel'); });
+  document.getElementById('ec-' + fmt).classList.add('sel');
+}
+
+// Render a page to an offscreen canvas and return it
+function renderPageToCanvas(idx, cb) {
+  var pg = pages[idx];
+  var W = canvas.width || 700;
+  var H = canvas.height || 520;
+  var off = document.createElement('canvas');
+  off.width = W; off.height = H;
+  var oc = off.getContext('2d');
+  // white bg
+  oc.fillStyle = '#fffdf8'; oc.fillRect(0,0,W,H);
+  // template
+  var tmpl = TEMPLATES[pg.template] || TEMPLATES.lined;
+  tmpl.draw(oc, W, H);
+  // strokes
+  pg.strokes.forEach(function(s){
+    if (!s || !s.pts || s.pts.length < 2) return;
+    oc.save();
+    oc.globalAlpha = s.opacity || 1;
+    oc.strokeStyle = s.color || '#000';
+    oc.lineWidth   = s.size  || 2;
+    oc.lineCap = 'round'; oc.lineJoin = 'round';
+    if (s.style === 'dashed')      oc.setLineDash([s.size*3, s.size*2]);
+    else if (s.style === 'dotted') oc.setLineDash([1, s.size*2]);
+    else                           oc.setLineDash([]);
+    if (s.tool === 'highlight') { oc.globalAlpha=0.32; oc.lineWidth=s.size*5; oc.lineCap='square'; }
+    if (s.tool === 'pencil')    { oc.globalAlpha=(s.opacity||1)*0.65; oc.lineWidth=s.size*0.8; }
+    if (s.tool === 'eraser')    { oc.globalCompositeOperation='destination-out'; oc.globalAlpha=1; oc.lineWidth=s.size*4; }
+    if (s.tool === 'strike')    { oc.lineWidth=2; oc.globalAlpha=0.8; }
+    oc.beginPath(); oc.moveTo(s.pts[0].x, s.pts[0].y);
+    for (var j=1;j<s.pts.length;j++) oc.lineTo(s.pts[j].x, s.pts[j].y);
+    oc.stroke(); oc.restore();
+  });
+  // stickies
+  pg.stickies.forEach(function(s){
+    oc.save();
+    oc.translate(s.x + 70, s.y + 54);
+    oc.rotate(s.rotation * Math.PI/180);
+    oc.translate(-(s.x+70), -(s.y+54));
+    oc.fillStyle = s.col; oc.fillRect(s.x, s.y, 140, 110);
+    oc.fillStyle = 'rgba(0,0,0,0.55)'; oc.font = "15px 'Caveat',cursive";
+    var lines = (s.text||'').split('\n');
+    lines.forEach(function(ln, li){ oc.fillText(ln, s.x+8, s.y+22+li*20); });
+    oc.restore();
+  });
+  // images — load them and draw
+  var imgs = pg.images;
+  if (!imgs || imgs.length === 0) { cb(off); return; }
+  var loaded = 0;
+  imgs.forEach(function(d){
+    var img = new Image();
+    img.onload = function(){
+      oc.drawImage(img, d.x, d.y, Math.min(img.naturalWidth,200), Math.min(img.naturalHeight,160));
+      loaded++;
+      if (loaded === imgs.length) cb(off);
+    };
+    img.onerror = function(){ loaded++; if (loaded===imgs.length) cb(off); };
+    img.src = d.src;
+  });
+}
+
+function setExportStatus(msg, done) {
+  var el = document.getElementById('export-status');
+  el.textContent = msg;
+  if (done) {
+    document.getElementById('btn-do-export').disabled = false;
+    document.getElementById('btn-do-export').textContent = 'Export';
+  }
+}
+
+function doExport() {
+  document.getElementById('btn-do-export').disabled = true;
+  document.getElementById('btn-do-export').textContent = 'Working...';
+  setExportStatus('Preparing pages...');
+
+  if (exportFormat === 'nbk') {
+    saveNotebook();
+    setExportStatus('Saved!', true);
+    setTimeout(closeExportModal, 800);
+    return;
+  }
+  if (exportFormat === 'png') {
+    exportPNGs();
+    return;
+  }
+  if (exportFormat === 'pdf') {
+    exportPDF();
+    return;
+  }
+  if (exportFormat === 'docx') {
+    exportDOCX();
+    return;
+  }
+}
+
+// ── PNG export ────────────────────────────────────────────────────────────────
+function exportPNGs() {
+  var total = pages.length;
+  var done = 0;
+  var name = (bookName||'notebook').replace(/\s+/g,'_');
+  function next(idx) {
+    if (idx >= total) { setExportStatus('All pages downloaded!', true); setTimeout(closeExportModal,1000); return; }
+    setExportStatus('Saving page ' + (idx+1) + ' of ' + total + '...');
+    renderPageToCanvas(idx, function(off){
+      var a = document.createElement('a');
+      a.href = off.toDataURL('image/png');
+      a.download = name + '_page' + (idx+1) + '.png';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function(){ next(idx+1); }, 300);
+    });
+  }
+  next(0);
+}
+
+// ── PDF export ────────────────────────────────────────────────────────────────
+function exportPDF() {
+  if (typeof window.jspdf === 'undefined' && typeof window.jsPDF === 'undefined') {
+    setExportStatus('Loading PDF library...');
+    var s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s.onload = function(){ doExportPDF(); };
+    s.onerror = function(){ setExportStatus('Failed to load PDF library. Check internet connection.', true); };
+    document.head.appendChild(s);
+  } else {
+    doExportPDF();
+  }
+}
+
+function doExportPDF() {
+  var jsPDF = window.jspdf ? window.jspdf.jsPDF : window.jsPDF;
+  var total = pages.length;
+  var W = canvas.width || 700;
+  var H = canvas.height || 520;
+  var doc = new jsPDF({ orientation: W > H ? 'l':'p', unit:'px', format:[W,H], hotfixes:['px_scaling'] });
+  var name = (bookName||'notebook').replace(/\s+/g,'_');
+
+  function addPage(idx) {
+    if (idx >= total) {
+      doc.save(name + '.pdf');
+      setExportStatus('PDF saved!', true);
+      setTimeout(closeExportModal, 800);
+      return;
+    }
+    setExportStatus('Rendering page ' + (idx+1) + ' of ' + total + '...');
+    renderPageToCanvas(idx, function(off){
+      if (idx > 0) doc.addPage([W, H], W > H ? 'l':'p');
+      var imgData = off.toDataURL('image/jpeg', 0.92);
+      doc.addImage(imgData, 'JPEG', 0, 0, W, H);
+      addPage(idx + 1);
+    });
+  }
+  addPage(0);
+}
+
+// ── DOCX export ───────────────────────────────────────────────────────────────
+function exportDOCX() {
+  if (typeof window.docx === 'undefined') {
+    setExportStatus('Loading Word library...');
+    var s = document.createElement('script');
+    s.src = 'https://unpkg.com/docx@8.5.0/build/index.js';
+    s.onload = function(){ doExportDOCX(); };
+    s.onerror = function(){ setExportStatus('Failed to load Word library. Check internet connection.', true); };
+    document.head.appendChild(s);
+  } else {
+    doExportDOCX();
+  }
+}
+
+function doExportDOCX() {
+  var total = pages.length;
+  var W = canvas.width || 700;
+  var H = canvas.height || 520;
+  var name = (bookName||'notebook').replace(/\s+/g,'_');
+  var pageImages = [];
+
+  function collectPage(idx) {
+    if (idx >= total) {
+      buildDOCX(pageImages, W, H, name);
+      return;
+    }
+    setExportStatus('Rendering page ' + (idx+1) + ' of ' + total + '...');
+    renderPageToCanvas(idx, function(off){
+      // convert canvas to arraybuffer via blob
+      off.toBlob(function(blob){
+        var fr = new FileReader();
+        fr.onload = function(ev){
+          pageImages.push({ data: ev.target.result, name: pages[idx].name || ('Page '+(idx+1)) });
+          collectPage(idx+1);
+        };
+        fr.readAsArrayBuffer(blob);
+      }, 'image/png');
+    });
+  }
+  collectPage(0);
+}
+
+function buildDOCX(imgs, W, H, name) {
+  setExportStatus('Building Word document...');
+  try {
+    var d = window.docx;
+    var twW = Math.round(W * 914400 / 96);
+    var twH = Math.round(H * 914400 / 96);
+    var EMU_W = Math.round(W * 9144);
+    var EMU_H = Math.round(H * 9144);
+
+    var children = [];
+    imgs.forEach(function(pg, idx){
+      // page title
+      children.push(new d.Paragraph({
+        children: [ new d.TextRun({ text: pg.name, bold: true, size: 24 }) ],
+        spacing: { after: 100 }
+      }));
+      // image
+      children.push(new d.Paragraph({
+        children: [ new d.ImageRun({ data: pg.data, transformation: { width: Math.round(EMU_W/9144), height: Math.round(EMU_H/9144) } }) ],
+        spacing: { after: 200 }
+      }));
+      if (idx < imgs.length - 1) {
+        children.push(new d.Paragraph({ children:[ new d.PageBreak() ] }));
+      }
+    });
+
+    var doc = new d.Document({
+      sections: [{
+        properties: {
+          page: {
+            size: { width: twW + 1440, height: twH + 1440, orientation: W > H ? d.PageOrientation.LANDSCAPE : d.PageOrientation.PORTRAIT },
+            margin: { top: 720, right: 720, bottom: 720, left: 720 }
+          }
+        },
+        children: children
+      }]
+    });
+
+    d.Packer.toBlob(doc).then(function(blob){
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name + '.docx';
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a); URL.revokeObjectURL(a.href);
+      setExportStatus('Word document saved!', true);
+      setTimeout(closeExportModal, 800);
+    }).catch(function(err){
+      setExportStatus('Error: ' + err.message, true);
+    });
+  } catch(err) {
+    setExportStatus('Error building document: ' + err.message, true);
+  }
+}
+
+function loadNotebook(event) {
+  var file = event.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      var data = JSON.parse(e.target.result);
+      bookName = data.bookName || 'My Notebook';
+      document.getElementById('book-title-input').value = bookName;
+      pages = data.pages || pages;
+      undoStack = [];
+      currentPage = -1;
+      rebuildThumbs();
+      clearStickies(); clearImages();
+      switchPage(0);
+    } catch(err) {
+      alert('Could not load notebook file. Please make sure it is a valid .nbk file.');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+renderPageThumb(0);
+switchPage(0);
+
+window.addEventListener('resize', function(){ setTimeout(resizeCanvas, 50); });
+setTimeout(resizeCanvas, 150);
+</script>
+</body>
+</html>
